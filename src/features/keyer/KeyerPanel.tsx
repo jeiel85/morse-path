@@ -3,6 +3,7 @@ import { t } from '../../ui/copy'
 import type { MorseAlphabet, MorseCode } from '../../core/morse/types'
 import { createMorseEngine } from '../../core/morse/MorseEngine'
 import type { MorseAudio } from '../../audio'
+import { isShortcutBlocked } from '../../ui/keyboard'
 
 const engine = createMorseEngine()
 
@@ -32,20 +33,19 @@ export function KeyerPanel({
   const dotMs = 1200 / wpm
   const characterPauseMs = dotMs * 3
 
-  const submitCharacter = useCallback(() => {
-    setSignals((prev) => {
-      const result = engine.decode(prev, alphabet)
-      if (result.entry !== null) {
-        setOutput((out) => out + result.entry!.symbol)
-      }
-      return []
-    })
-  }, [alphabet])
+  // 상태 갱신 함수(updater) 안에서 다른 상태를 바꾸면 StrictMode에서 두 번 실행되므로,
+  // 입력 중인 신호는 ref에도 두고 문자 확정은 ref를 기준으로 한다.
+  const signalsRef = useRef<MorseCode>([])
 
-  const updatePressDuration = useCallback(() => {
-    setPressDuration(performance.now() - pressStartRef.current)
-    rafRef.current = requestAnimationFrame(updatePressDuration)
-  }, [])
+  const submitCharacter = useCallback(() => {
+    const result = engine.decode(signalsRef.current, alphabet)
+    signalsRef.current = []
+    setSignals([])
+    if (result.entry !== null) {
+      const symbol = result.entry.symbol
+      setOutput((out) => out + symbol)
+    }
+  }, [alphabet])
 
   const startPress = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -56,8 +56,12 @@ export function KeyerPanel({
     setIsPressed(true)
     pressStartRef.current = performance.now()
     setPressDuration(0)
-    rafRef.current = requestAnimationFrame(updatePressDuration)
-  }, [audio, updatePressDuration])
+    const tick = () => {
+      setPressDuration(performance.now() - pressStartRef.current)
+      rafRef.current = requestAnimationFrame(tick)
+    }
+    rafRef.current = requestAnimationFrame(tick)
+  }, [audio])
 
   const endPress = useCallback(() => {
     if (rafRef.current !== null) {
@@ -70,7 +74,8 @@ export function KeyerPanel({
     setPressDuration(duration)
 
     const signal = duration >= DASH_THRESHOLD_MS ? '-' : '.'
-    setSignals((prev) => [...prev, signal])
+    signalsRef.current = [...signalsRef.current, signal]
+    setSignals(signalsRef.current)
 
     if (pauseTimerRef.current !== null) {
       clearTimeout(pauseTimerRef.current)
@@ -93,7 +98,7 @@ export function KeyerPanel({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.code === 'Space' && !isPressed && !event.repeat) {
+      if (event.code === 'Space' && !isPressed && !event.repeat && !isShortcutBlocked(event, { allowOnControls: true })) {
         event.preventDefault()
         startPress()
       }

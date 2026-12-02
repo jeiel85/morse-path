@@ -1,4 +1,5 @@
-import type { MorseSignal } from '../core/morse/types'
+import type { MorseCode, MorseSignal } from '../core/morse/types'
+import { buildSchedule } from './schedule'
 
 export interface MorseAudio {
   playDot(): void
@@ -7,6 +8,10 @@ export interface MorseAudio {
   setWpm(wpm: number): void
   setFrequency(hz: number): void
   resume(): Promise<void>
+  /** 부호 목록을 이어서 재생한다(`null`은 단어 간격). 재생 중이던 것은 먼저 멈춘다. */
+  playSequence(codes: readonly (MorseCode | null)[]): void
+  /** 아직 울리지 않은 예약 신호를 모두 취소한다. */
+  stop(): void
 }
 
 interface WebAudioContextConstructor {
@@ -27,6 +32,14 @@ export function createMorseAudio(): MorseAudio {
   let volume = 0.7
   let wpm = 15
   let frequency = 600
+  let pending: ReturnType<typeof setTimeout>[] = []
+
+  function stop(): void {
+    for (const timer of pending) {
+      clearTimeout(timer)
+    }
+    pending = []
+  }
 
   async function ensureResumed(): Promise<void> {
     if (ctx.state === 'suspended') {
@@ -88,6 +101,14 @@ export function createMorseAudio(): MorseAudio {
     resume() {
       return ensureResumed()
     },
+    playSequence(codes) {
+      stop()
+      void ensureResumed()
+      pending = buildSchedule(codes, wpm).map(({ signal, atMs }) =>
+        setTimeout(() => playSignal(signal), atMs),
+      )
+    },
+    stop,
   }
 }
 
@@ -101,5 +122,7 @@ function createNoopAudio(): MorseAudio {
     resume() {
       return Promise.resolve()
     },
+    playSequence() {},
+    stop() {},
   }
 }

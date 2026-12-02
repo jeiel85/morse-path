@@ -3,6 +3,7 @@ import { t } from '../../ui/copy'
 import type { MorseAlphabet, MorseCode } from '../../core/morse/types'
 import { createMorseEngine } from '../../core/morse/MorseEngine'
 import type { MorseAudio } from '../../audio'
+import { isShortcutBlocked } from '../../ui/keyboard'
 
 const engine = createMorseEngine()
 
@@ -10,34 +11,12 @@ function formatSignals(signals: MorseCode): string {
   return signals.map((signal) => (signal === '-' ? '−' : '·')).join(' ')
 }
 
-function playSignals(audio: MorseAudio, signals: MorseCode, wpm: number): void {
-  if (signals.length === 0) {
-    return
-  }
-  void audio.resume()
-  const dotMs = 1200 / wpm
-  let time = 0
-  for (const signal of signals) {
-    const duration = signal === '-' ? dotMs * 3 : dotMs
-    setTimeout(() => {
-      if (signal === '-') {
-        audio.playDash()
-      } else {
-        audio.playDot()
-      }
-    }, time)
-    time += duration + dotMs
-  }
-}
-
 export function DecodePanel({
   alphabet,
   audio,
-  wpm = 15,
 }: {
   alphabet: MorseAlphabet
   audio: MorseAudio
-  wpm?: number
 }) {
   const [signals, setSignals] = useState<MorseCode>([])
   const [output, setOutput] = useState('')
@@ -57,12 +36,12 @@ export function DecodePanel({
   }, [decoded])
 
   const handlePlay = useCallback(() => {
-    playSignals(audio, signals, wpm)
-  }, [audio, signals, wpm])
+    audio.playSequence([signals])
+  }, [audio, signals])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === ' ') {
+      if (event.key === ' ' && !isShortcutBlocked(event, { allowOnControls: true })) {
         event.preventDefault()
         submit()
       }

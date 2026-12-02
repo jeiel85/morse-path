@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react'
+import { useMemo, useCallback, useLayoutEffect, useRef } from 'react'
 import { t, format } from '../../ui/copy'
 import type { MorseAlphabet, MorseCode, MorseEntry, MorseNode } from '../../core/morse/types'
 import { createMorseEngine } from '../../core/morse/MorseEngine'
@@ -9,7 +9,8 @@ const VIEWBOX_HEIGHT = 360
 const ROOT_X = VIEWBOX_WIDTH / 2
 const ROOT_Y = 48
 const Y_STEP = 56
-const SPREAD = 720
+// 가장 깊은 노드까지의 가로 거리는 SPREAD × 31/32이므로, 양 끝 노드가 틀 밖으로 잘리지 않게 여유를 둔다.
+const SPREAD = 680
 const NODE_RADIUS = 14
 
 const engine = createMorseEngine()
@@ -120,21 +121,13 @@ function TreeNode({
           />
         )
       })}
-      {node.children.map((child) => (
-        <TreeNode
-          key={`node-${child.code.join('')}`}
-          node={child}
-          alphabet={alphabet}
-          activeCode={activeCode}
-          onNodeSelect={onNodeSelect}
-        />
-      ))}
       {node.code.length > 0 && (
         <text
           x={node.x}
           y={node.y - 22}
           className="tree-branch-label"
           textAnchor="middle"
+          aria-hidden="true"
         >
           {branchLabel}
         </text>
@@ -151,10 +144,20 @@ function TreeNode({
         onKeyDown={handleKeyDown}
       />
       {label !== '' && (
-        <text x={node.x} y={node.y + 5} className="tree-node-label" textAnchor="middle">
+        <text x={node.x} y={node.y + 5} className="tree-node-label" textAnchor="middle" aria-hidden="true">
           {node.entry?.symbol ?? ''}
         </text>
       )}
+      {/* 자식은 자기 노드 뒤에 그려 Tab 순서가 루트 → 점 가지 → 선 가지(전위 순회)가 되게 한다. */}
+      {node.children.map((child) => (
+        <TreeNode
+          key={`node-${child.code.join('')}`}
+          node={child}
+          alphabet={alphabet}
+          activeCode={activeCode}
+          onNodeSelect={onNodeSelect}
+        />
+      ))}
     </g>
   )
 }
@@ -167,14 +170,23 @@ export function MorseTree({ alphabet, activeCode, onNodeSelect }: MorseTreeProps
 
   const alphabetName = alphabet === 'hangul' ? t('alphabetHangul', alphabet) : t('alphabetEnglish', alphabet)
 
+  // 좁은 화면에서는 트리를 가로 스크롤로 보여 주므로, 처음에는 루트(가운데)가 보이게 맞춘다.
+  const scrollerRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (scroller !== null) {
+      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2
+    }
+  }, [alphabet])
+
   return (
-    <section className="morse-tree" aria-labelledby="morse-tree-title">
+    <section ref={scrollerRef} className="morse-tree" aria-labelledby="morse-tree-title">
       <h2 id="morse-tree-title" className="sr-only">
         {t('morseTreeTitle', alphabet)}
       </h2>
       <svg
         viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-        role="img"
+        role="group"
         aria-label={format('morseTreeAria', alphabet, { alphabet: alphabetName })}
         preserveAspectRatio="xMidYMid meet"
       >

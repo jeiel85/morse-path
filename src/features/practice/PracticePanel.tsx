@@ -3,29 +3,10 @@ import { t } from '../../ui/copy'
 import type { MorseAlphabet, MorseCode, MorseEntry } from '../../core/morse/types'
 import { ENGLISH_MORSE_ENTRIES, HANGUL_MORSE_ENTRIES } from '../../core/morse'
 import type { MorseAudio } from '../../audio'
+import { isAnswerCorrect } from './answer'
 
 function formatSignals(signals: MorseCode): string {
   return signals.map((signal) => (signal === '-' ? '−' : '·')).join(' ')
-}
-
-function playSignals(audio: MorseAudio, signals: MorseCode, wpm: number): void {
-  if (signals.length === 0) {
-    return
-  }
-  void audio.resume()
-  const dotMs = 1200 / wpm
-  let time = 0
-  for (const signal of signals) {
-    const duration = signal === '-' ? dotMs * 3 : dotMs
-    setTimeout(() => {
-      if (signal === '-') {
-        audio.playDash()
-      } else {
-        audio.playDot()
-      }
-    }, time)
-    time += duration + dotMs
-  }
 }
 
 function getRandomEntry(alphabet: MorseAlphabet): MorseEntry {
@@ -41,11 +22,9 @@ function getRandomEntry(alphabet: MorseAlphabet): MorseEntry {
 export function PracticePanel({
   alphabet,
   audio,
-  wpm = 15,
 }: {
   alphabet: MorseAlphabet
   audio: MorseAudio
-  wpm?: number
 }) {
   const [current, setCurrent] = useState<MorseEntry>(() => getRandomEntry(alphabet))
   const [input, setInput] = useState('')
@@ -59,29 +38,27 @@ export function PracticePanel({
   }, [alphabet])
 
   const replay = useCallback(() => {
-    playSignals(audio, current.code, wpm)
-  }, [audio, current, wpm])
+    audio.playSequence([current.code])
+  }, [audio, current])
 
   const check = useCallback(() => {
-    const normalizedInput = input.trim()
-    const isCorrect = normalizedInput === current.symbol
+    const answer = input.trim()
+    // 빈 입력이나 이미 채점한 문제는 다시 채점하지 않는다(점수 부풀림 방지).
+    if (answer === '' || feedback !== 'idle') {
+      return
+    }
+    const isCorrect = isAnswerCorrect(answer, current, alphabet)
     setFeedback(isCorrect ? 'correct' : 'wrong')
     setScore((prev) => ({
       correct: prev.correct + (isCorrect ? 1 : 0),
       total: prev.total + 1,
     }))
-  }, [input, current])
+  }, [input, current, alphabet, feedback])
 
+  // 새 문제가 나올 때만 자동 재생한다. 자모 전환 시에는 AppShell이 key로 패널을 새로 만든다.
   useEffect(() => {
-    playSignals(audio, current.code, wpm)
-  }, [audio, current, wpm])
-
-  useEffect(() => {
-    setCurrent(getRandomEntry(alphabet))
-    setInput('')
-    setFeedback('idle')
-    setScore({ correct: 0, total: 0 })
-  }, [alphabet])
+    audio.playSequence([current.code])
+  }, [audio, current])
 
   const feedbackText =
     feedback === 'idle'

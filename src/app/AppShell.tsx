@@ -56,10 +56,12 @@ export function AppShell() {
     })
   }, [settings.alphabet, updateSettings])
 
+  // 모드를 바꾸면 이전 화면에서 예약해 둔 재생을 멈춘다.
+  useEffect(() => () => audio.stop(), [audio, mode])
+
   const panelProps = {
     alphabet: settings.alphabet as MorseAlphabet,
     audio,
-    wpm: settings.wpm,
   }
 
   const alphabetDisplay = settings.alphabet === 'english' ? t('alphabetEnglish', settings.alphabet) : t('alphabetHangul', settings.alphabet)
@@ -102,8 +104,8 @@ export function AppShell() {
         {mode === 'explore' && <ExplorePanel {...panelProps} />}
         {mode === 'decode' && <DecodePanel {...panelProps} />}
         {mode === 'encode' && <EncodePanel {...panelProps} />}
-        {mode === 'practice' && <PracticePanel {...panelProps} />}
-        {mode === 'keyer' && <KeyerPanel {...panelProps} />}
+        {mode === 'practice' && <PracticePanel key={settings.alphabet} {...panelProps} />}
+        {mode === 'keyer' && <KeyerPanel {...panelProps} wpm={settings.wpm} />}
       </main>
 
       <footer className="app-footer">
