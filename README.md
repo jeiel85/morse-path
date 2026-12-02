@@ -56,7 +56,7 @@ MorsePath는 시각적인 모스 트리와 소리 기반 연습을 함께 제공
 ## 지원 데이터
 
 - 국제 모스 부호: A–Z, 0–9, 주요 문장 부호
-- 한글 모스 부호: 기본 자음·모음과 숫자
+- 한글 모스 부호(SKATS): 기본 자음 14자, 모음 ㅏ~ㅣ와 ㅐ·ㅔ, 숫자. 쌍자음·겹받침·이중모음은 인코딩할 때 기본 자모로 풀어 보냅니다(예: ㄲ → ㄱㄱ, ㅘ → ㅗㅏ).
 - 한글 음절: Unicode 초성·중성·종성 조합 및 분해
 - 모스 트리: 각 알파벳의 부호를 점(왼쪽)·선(오른쪽) 가지로 구성
 
@@ -85,11 +85,11 @@ npm run dev
 
 ```sh
 npm run build   # TypeScript 검사 및 production build
-npm test        # MorseEngine / HangulComposer 단위 테스트
+npm test        # 엔진·한글 조합·인코딩·재생 시각표·채점 단위 테스트
 npm run lint    # Oxlint
 ```
 
-현재 단위 테스트는 MorseEngine과 HangulComposer를 중심으로 구성되어 있습니다.
+단위 테스트는 React와 분리된 로직(MorseEngine, HangulComposer, 인코딩, 재생 시각표, 연습 채점)을 대상으로 합니다.
 
 ## 프로젝트 구조
 
