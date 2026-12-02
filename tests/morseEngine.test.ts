@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMorseEngine } from '../src/core/morse/MorseEngine'
+import { ENGLISH_MORSE_ENTRIES, HANGUL_MORSE_ENTRIES, type MorseCode } from '../src/core/morse'
 
 const engine = createMorseEngine()
 
@@ -39,12 +40,39 @@ describe('MorseEngine', () => {
     expect(engine.decode(['.', '-', '.', '-', '.', '-', '.'], 'english').entry).toBeNull()
   })
 
-  it('encodes hangul consonant ㄱ', () => {
+  it('encodes hangul consonant ㄱ with the standard code ·−··', () => {
     expect(engine.encode('ㄱ', 'hangul')).toEqual({
       symbol: 'ㄱ',
-      code: ['.', '-', '.'],
+      code: ['.', '-', '.', '.'],
       label: '기역',
     })
+  })
+
+  it.each([
+    ['english', ENGLISH_MORSE_ENTRIES],
+    ['hangul', HANGUL_MORSE_ENTRIES],
+  ] as const)('gives every %s entry a unique code so each one can be decoded', (alphabet, entries) => {
+    for (const entry of entries) {
+      expect(engine.decode(entry.code, alphabet).entry?.symbol).toBe(entry.symbol)
+    }
+  })
+
+  it('decodes hangul vowels that previously collided (ㅏ/ㅣ, ㄷ/ㅅ, ㅇ/ㅕ, ㅊ/ㅡ)', () => {
+    const cases: Array<[string, MorseCode]> = [
+      ['ㅏ', ['.']],
+      ['ㅣ', ['.', '.', '-']],
+      ['ㄷ', ['-', '.', '.', '.']],
+      ['ㅅ', ['-', '-', '.']],
+      ['ㅇ', ['-', '.', '-']],
+      ['ㅕ', ['.', '.', '.']],
+      ['ㅊ', ['-', '.', '-', '.']],
+      ['ㅡ', ['-', '.', '.']],
+      ['ㅐ', ['-', '-', '.', '-']],
+      ['ㅔ', ['-', '.', '-', '-']],
+    ]
+    for (const [symbol, code] of cases) {
+      expect(engine.decode(code, 'hangul').entry?.symbol).toBe(symbol)
+    }
   })
 
   it('builds a tree with dot and dash children at root', () => {
