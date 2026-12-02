@@ -4,6 +4,7 @@ import { t } from '../../ui/copy'
 import type { MorseAlphabet, MorseCode } from '../../core/morse/types'
 import { createMorseEngine } from '../../core/morse/MorseEngine'
 import type { MorseAudio } from '../../audio'
+import { isShortcutBlocked } from '../../ui/keyboard'
 
 const engine = createMorseEngine()
 
@@ -11,34 +12,12 @@ function formatSignals(signals: MorseCode): string {
   return signals.map((signal) => (signal === '-' ? '−' : '·')).join(' ')
 }
 
-function playSignals(audio: MorseAudio, signals: MorseCode, wpm: number): void {
-  if (signals.length === 0) {
-    return
-  }
-  void audio.resume()
-  const dotMs = 1200 / wpm
-  let time = 0
-  for (const signal of signals) {
-    const duration = signal === '-' ? dotMs * 3 : dotMs
-    setTimeout(() => {
-      if (signal === '-') {
-        audio.playDash()
-      } else {
-        audio.playDot()
-      }
-    }, time)
-    time += duration + dotMs
-  }
-}
-
 export function ExplorePanel({
   alphabet,
   audio,
-  wpm = 15,
 }: {
   alphabet: MorseAlphabet
   audio: MorseAudio
-  wpm?: number
 }) {
   const [code, setCode] = useState<MorseCode>([])
   const decoded = engine.decode(code, alphabet).entry
@@ -46,13 +25,23 @@ export function ExplorePanel({
   const handleNodeSelect = useCallback(
     (selected: MorseCode) => {
       setCode(selected)
-      playSignals(audio, selected, wpm)
+      audio.playSequence([selected])
     },
-    [audio, wpm],
+    [audio],
   )
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Enter') {
+        if (!isShortcutBlocked(event)) {
+          event.preventDefault()
+          audio.playSequence([code])
+        }
+        return
+      }
+      if (isShortcutBlocked(event, { allowOnControls: true })) {
+        return
+      }
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         setCode((prev) => [...prev, '.'])
@@ -62,15 +51,12 @@ export function ExplorePanel({
       } else if (event.key === 'Backspace') {
         event.preventDefault()
         setCode((prev) => prev.slice(0, -1))
-      } else if (event.key === 'Enter') {
-        event.preventDefault()
-        playSignals(audio, code, wpm)
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audio, code, wpm])
+  }, [audio, code])
 
   return (
     <section className="feature-panel explore-panel" aria-label={t('exploreTitle', alphabet)}>
@@ -99,7 +85,7 @@ export function ExplorePanel({
 
       <button
         className="btn secondary play-button"
-        onClick={() => playSignals(audio, code, wpm)}
+        onClick={() => audio.playSequence([code])}
         disabled={code.length === 0}
       >
         {t('playCode', alphabet)}

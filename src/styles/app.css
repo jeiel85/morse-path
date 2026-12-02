@@ -26,6 +26,12 @@
 
 html { background: var(--bg); }
 
+/* 한국어 문장이 '탐색하/세요'처럼 낱말 중간에서 줄바꿈되지 않게 한다. */
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -603,6 +609,8 @@ input[type="range"]:focus-visible {
 /* Morse tree */
 .morse-tree {
   margin-top: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .morse-tree svg {
@@ -695,6 +703,11 @@ input[type="range"]:focus-visible {
 
   .keyer-pad {
     min-width: 180px;
+  }
+
+  /* 화면 폭에 맞춰 줄이면 노드가 지름 7px 정도로 작아져 누를 수 없으므로, 가로로 스크롤한다. */
+  .morse-tree svg {
+    min-width: 1000px;
   }
 
   .keyer-feedback {
